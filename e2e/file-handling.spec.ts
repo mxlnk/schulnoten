@@ -1,5 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { setupWithMockData, setupEmpty } from './helpers';
+import { EXPECTED } from './fixtures/mock-data';
+import { strFromU8, unzipSync } from 'fflate';
 import { fileURLToPath } from 'url';
 import path from 'path';
 import fs from 'fs';
@@ -241,5 +243,54 @@ test.describe('.noten files', () => {
     const download = await downloadPromise;
     // Filename should be "{className}-{subjectName}.csv"
     expect(download.suggestedFilename()).toBe('10a-Mathematik.csv');
+  });
+
+  test('Excel export contains live formulas with cached results', async ({ page }) => {
+    await setupWithMockData(page);
+
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Excel Export' }).click();
+
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toBe('10a-Mathematik.xlsx');
+
+    const files = unzipSync(fs.readFileSync((await download.path())!));
+    // Excel must recalculate on open, so the formulas (not cached values) win
+    expect(strFromU8(files['xl/workbook.xml'])).toContain('fullCalcOnLoad="1"');
+
+    const sheet = strFromU8(files['xl/worksheets/sheet1.xml']);
+    const cell = (ref: string) => {
+      const m = sheet.match(new RegExp(`<c r="${ref}"[^>]*?(?:/>|>(.*?)</c>)`));
+      const inner = m?.[1] ?? '';
+      return {
+        formula: inner.match(/<f>(.*?)<\/f>/)?.[1],
+        value: inner.match(/<v>(.*?)<\/v>/)?.[1] ?? '',
+      };
+    };
+    const asGrade = (v: string) => (v === '' ? '-' : Number(v).toFixed(2));
+    const asText = (v: string) => (v === '' ? '-' : v);
+
+    // Layout: A names | B,C Klausuren | D Ø | E,F Mündlich | G Ø | H Schnitt | I Note
+    // Rows 4–6: Alice, Bob, Clara
+    expect(cell('D4').formula).toBe(
+      'IFERROR(SUMPRODUCT(B4:C4,B$2:C$2)/SUMIF(B4:C4,&quot;&gt;0&quot;,B$2:C$2),&quot;&quot;)'
+    );
+    expect(cell('H4').formula).toContain('IF(ISNUMBER(D4),D4*D$2,0)+IF(ISNUMBER(G4),G4*G$2,0)');
+    expect(cell('I4').formula).toContain('INT(H4)');
+
+    // Weights are raw numbers that the formulas reference
+    expect(cell('B2').value).toBe('2'); // Klausur 1
+    expect(cell('D2').value).toBe('2'); // category Klausuren
+
+    const rows = { alice: 4, bob: 5, clara: 6 } as const;
+    for (const [student, row] of Object.entries(rows)) {
+      const expected = EXPECTED[student as keyof typeof EXPECTED];
+      expect(asGrade(cell(`D${row}`).value)).toBe(expected.klausurenAvg);
+      expect(asGrade(cell(`G${row}`).value)).toBe(expected.muendlichAvg);
+      expect(asText(cell(`I${row}`).value)).toBe(expected.final);
+    }
+
+    // Bob's missing grade is an empty cell, not 0 or "-"
+    expect(cell('F5')).toEqual({ formula: undefined, value: '' });
   });
 });

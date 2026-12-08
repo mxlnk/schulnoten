@@ -5,6 +5,7 @@ import { AddStudentModal } from './AddStudentModal';
 import { AddCategoryModal } from './AddCategoryModal';
 import { AddExamModal } from './AddExamModal';
 import { CsvExportButton } from './CsvExportButton';
+import { XlsxExportButton } from './XlsxExportButton';
 
 export function ClassView() {
   const selectedClass = useSelectedClass();
@@ -143,6 +144,7 @@ export function ClassView() {
           </button>
           <div className="flex-1" />
           <CsvExportButton />
+          <XlsxExportButton />
         </div>
       )}
 
