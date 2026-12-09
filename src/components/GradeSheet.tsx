@@ -4,13 +4,14 @@ import { GradeCell } from './GradeCell';
 import { AddCategoryModal } from './AddCategoryModal';
 import { AddExamModal } from './AddExamModal';
 import { ColumnImportModal } from './ColumnImportModal';
+import { AddStudentModal } from './AddStudentModal';
 import {
   getGrade,
   calculateCategoryAverage,
   calculateFinalGrade,
   formatFinalGrade,
 } from '../utils/gradeCalculations';
-import type { Category, Exam } from '../types';
+import type { Category, Exam, Student } from '../types';
 
 export function GradeSheet() {
   const selectedClass = useSelectedClass();
@@ -21,6 +22,7 @@ export function GradeSheet() {
   const deleteExam = useStore((state) => state.deleteExam);
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
   const [editingExam, setEditingExam] = useState<Exam | null>(null);
+  const [editingStudent, setEditingStudent] = useState<Student | null>(null);
   const [importColumn, setImportColumn] = useState<{ type: 'students' } | { type: 'grades'; examId: string } | null>(null);
 
   if (!selectedClass || !selectedSubject) return null;
@@ -73,6 +75,12 @@ export function GradeSheet() {
         <AddExamModal
           exam={editingExam}
           onClose={() => setEditingExam(null)}
+        />
+      )}
+      {editingStudent && (
+        <AddStudentModal
+          student={editingStudent}
+          onClose={() => setEditingStudent(null)}
         />
       )}
       {importColumn && (
@@ -232,21 +240,36 @@ export function GradeSheet() {
               >
                 <td className="sticky left-0 bg-inherit border-r border-gray-200 p-2 font-medium group" data-testid={`student-${student.id}`}>
                   <div className="flex items-center justify-between">
-                    <span>
+                    <span
+                      onDoubleClick={() => setEditingStudent(student)}
+                      className="cursor-text"
+                    >
                       {student.lastName}, {student.firstName}
                     </span>
-                    <button
-                      onClick={() => {
-                        if (confirm(`"${student.lastName}, ${student.firstName}" wirklich löschen?`)) {
-                          deleteStudent(selectedClass.id, student.id);
-                        }
-                      }}
-                      className="opacity-0 group-hover:opacity-100 text-gray-400 hover:text-red-500 ml-2"
-                    >
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                      </svg>
-                    </button>
+                    <div className="flex items-center gap-1 ml-2">
+                      <button
+                        onClick={() => setEditingStudent(student)}
+                        className="opacity-0 group-hover:opacity-100 text-gray-400 hover:text-blue-500"
+                        title="Bearbeiten"
+                      >
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                        </svg>
+                      </button>
+                      <button
+                        onClick={() => {
+                          if (confirm(`"${student.lastName}, ${student.firstName}" wirklich löschen?`)) {
+                            deleteStudent(selectedClass.id, student.id);
+                          }
+                        }}
+                        className="opacity-0 group-hover:opacity-100 text-gray-400 hover:text-red-500"
+                        title="Löschen"
+                      >
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                      </button>
+                    </div>
                   </div>
                 </td>
                 {categories.map((category) => {
