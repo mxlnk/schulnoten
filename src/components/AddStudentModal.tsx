@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { useStore, useSelectedClass } from '../store/useStore';
 import { Modal } from './Modal';
+import type { Student } from '../types';
 
 interface AddStudentModalProps {
   onClose: () => void;
+  student?: Student;
 }
 
 function parseLine(line: string): { firstName: string; lastName: string } | null {
@@ -31,18 +33,79 @@ function parseLine(line: string): { firstName: string; lastName: string } | null
   return { firstName: '', lastName: trimmed };
 }
 
-export function AddStudentModal({ onClose }: AddStudentModalProps) {
+export function AddStudentModal({ onClose, student }: AddStudentModalProps) {
   const selectedClass = useSelectedClass();
   const addStudent = useStore((state) => state.addStudent);
   const addStudentsBulk = useStore((state) => state.addStudentsBulk);
+  const updateStudent = useStore((state) => state.updateStudent);
 
   const [mode, setMode] = useState<'single' | 'list'>('single');
-  const [firstName, setFirstName] = useState('');
-  const [lastName, setLastName] = useState('');
+  const [firstName, setFirstName] = useState(student?.firstName ?? '');
+  const [lastName, setLastName] = useState(student?.lastName ?? '');
   const [listText, setListText] = useState('');
   const [error, setError] = useState<string | null>(null);
 
+  const isEditing = !!student;
+
   if (!selectedClass) return null;
+
+  if (isEditing) {
+    // Beim Bearbeiten reicht der Nachname: Die Listen-Import-Funktion legt
+    // Schüler ohne Vornamen an, die sonst nicht mehr gespeichert werden könnten.
+    const canSave = lastName.trim() !== '';
+    const handleSave = (e: React.FormEvent) => {
+      e.preventDefault();
+      if (!canSave) return;
+      updateStudent(selectedClass.id, student.id, firstName.trim(), lastName.trim());
+      onClose();
+    };
+
+    return (
+      <Modal title="Schüler bearbeiten" onClose={onClose}>
+        <form onSubmit={handleSave} className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Vorname
+            </label>
+            <input
+              type="text"
+              value={firstName}
+              onChange={(e) => setFirstName(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+              autoFocus
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Nachname
+            </label>
+            <input
+              type="text"
+              value={lastName}
+              onChange={(e) => setLastName(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-md"
+            >
+              Abbrechen
+            </button>
+            <button
+              type="submit"
+              disabled={!canSave}
+              className="px-4 py-2 text-sm bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50"
+            >
+              Speichern
+            </button>
+          </div>
+        </form>
+      </Modal>
+    );
+  }
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();

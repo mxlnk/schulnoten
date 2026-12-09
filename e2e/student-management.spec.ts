@@ -69,6 +69,26 @@ test.describe('Student management', () => {
     await expect(page.locator('tbody tr')).toHaveCount(initialRows + 1);
   });
 
+  test('Edit a student name keeps grades', async ({ page }) => {
+    const aliceCell = page.getByTestId(`student-${IDS.students.alice}`);
+    await aliceCell.hover();
+    await aliceCell.getByTitle('Bearbeiten').click();
+
+    const modal = page.locator('[class*="fixed"]').filter({ hasText: 'Schüler bearbeiten' });
+    await modal.locator('input[type="text"]').first().fill('Alicia');
+    await modal.locator('input[type="text"]').nth(1).fill('Neumann');
+    await modal.getByRole('button', { name: 'Speichern' }).click();
+
+    await expect(aliceCell).toContainText('Neumann, Alicia');
+    // Noten bleiben am Schüler hängen, weil sich nur der Name ändert
+    expect(await getCellText(page, `grade-${IDS.students.alice}-${IDS.exams.k1}`)).toBe('2.00');
+  });
+
+  test('Double-click on a student name opens the edit dialog', async ({ page }) => {
+    await page.getByTestId(`student-${IDS.students.bob}`).locator('span').first().dblclick();
+    await expect(page.getByText('Schüler bearbeiten')).toBeVisible();
+  });
+
   test('Delete a student cascades grades', async ({ page }) => {
     // Verify Alice's grade exists first
     expect(await getCellText(page, `grade-${IDS.students.alice}-${IDS.exams.k1}`)).toBe('2.00');
@@ -79,7 +99,7 @@ test.describe('Student management', () => {
     // Hover over Alice's name cell and click delete
     const aliceCell = page.getByTestId(`student-${IDS.students.alice}`);
     await aliceCell.hover();
-    await aliceCell.locator('button').click();
+    await aliceCell.getByTitle('Löschen').click();
 
     // Alice's row should be gone
     await expect(page.getByTestId(`student-${IDS.students.alice}`)).not.toBeVisible();
